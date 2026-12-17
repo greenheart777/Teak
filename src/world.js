@@ -8,6 +8,7 @@ export const TOP = 3600;
 export const ROWS = TOP / CELL; // 150
 export const CAMPS = [1200, 2400];
 export const METERS = 10; // world units per metre
+export const EDGE = 10; // a ledge is this much wider to stand on than it looks
 
 export const ZONES = [
   { name: 'Предгорье', from: 0, smooth: 0.1, gap: [4, 7], len: [3, 6], two: 0.55, berry: 0.4, drain: 1, fog: 19 },
@@ -103,7 +104,15 @@ export function makeWorld(seed) {
     }
     row += int(z.gap[0], z.gap[1]);
   }
-  ledges.sort((a, b) => a.y - b.y);
+  ledges.sort((a, b) => a.y - b.y || a.x0 - b.x0);
+  // Two ledges in one row that touch (or nearly) become one, so there is no seam to slip through.
+  for (let i = ledges.length - 1; i > 0; i--) {
+    const a = ledges[i - 1], b = ledges[i];
+    if (a.kind === 'ledge' && b.kind === 'ledge' && a.y === b.y && b.x0 <= a.x1 + CELL) {
+      a.x1 = Math.max(a.x1, b.x1);
+      ledges.splice(i, 1);
+    }
+  }
 
   // Every ledge must be reachable by climbing from the bottom. If one sits in a pocket
   // walled off by smooth rock, cut a rock channel down from it until it meets the open wall.
@@ -144,7 +153,8 @@ export function makeWorld(seed) {
     return grid[rw * COLS + c] === 0;
   };
 
-  const ledgeAt = (x, y, eps = 1.5) => ledges.find((l) => Math.abs(l.y - y) <= eps && x >= l.x0 - 2 && x <= l.x1 + 2);
+  // EDGE: how far past a ledge end you still count as standing on it (about half a climber).
+  const ledgeAt = (x, y, eps = 1.5) => ledges.find((l) => Math.abs(l.y - y) <= eps && x >= l.x0 - EDGE && x <= l.x1 + EDGE);
 
   return { seed, grid, ledges, items, isRock, ledgeAt };
 }

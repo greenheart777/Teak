@@ -1,11 +1,12 @@
 // The local player's climber: movement, stamina, falls, catches.
-import { W, TOP, ZONES, zoneAt } from './world.js';
+import { W, TOP, ZONES, EDGE, zoneAt } from './world.js';
 
 export const GRIP = 12; // hands are this far above the feet
 export const LINK_DIST = 84; // closer than this, teammates are roped together
 const CLIMB_X = 74, CLIMB_UP = 70, CLIMB_DOWN = 90, WALK = 95;
 const GRAVITY = 950, REGRAB_SPEED = 270, GHOST_SPEED = 180;
 const HARD_LANDING = 470;
+const SETTLE = 14; // let go of the stick this close above a ledge and you stand on it
 
 export class Climber {
   constructor(world, x = W / 2) {
@@ -89,7 +90,7 @@ export class Climber {
           this.y = ledge.y - 1;
           if (w.isRock(this.x, this.y + GRIP) && this.st > 0) this.mode = 'climb';
           else this.startFall(0);
-        } else if (this.x < ledge.x0 - 1 || this.x > ledge.x1 + 1) {
+        } else if (this.x < ledge.x0 - EDGE || this.x > ledge.x1 + EDGE) {
           // Walked off the edge.
           if (w.isRock(this.x, this.y + GRIP) && this.st > 0) this.mode = 'climb';
           else this.startFall(0);
@@ -121,7 +122,20 @@ export class Climber {
         if (!w.isRock(nx, ny + GRIP)) ny = this.y;
         this.x = nx;
         this.y = Math.max(0, ny);
-        if (this.y <= 0) { this.y = 0; this.mode = 'stand'; }
+        if (this.y <= 0) { this.y = 0; this.mode = 'stand'; break; }
+
+        // Feet just above a ledge and not pushing up: stand on it instead of hanging on the wall.
+        if (input.y <= 0.3 && !input.jump) {
+          const under = w.ledges.find(
+            (l) => this.y >= l.y && this.y - l.y < SETTLE && this.x >= l.x0 - EDGE && this.x <= l.x1 + EDGE,
+          );
+          if (under) {
+            this.y = under.y;
+            this.mode = 'stand';
+            this.vx = this.vy = 0;
+            break;
+          }
+        }
 
         if (input.jump) this.leap(input, events);
         else if (this.st <= 0) { this.st = 0; this.startFall(0); events.push({ type: 'slip' }); }
@@ -136,7 +150,7 @@ export class Climber {
         this.y += this.vy * dt;
 
         if (this.vy <= 0) {
-          const ledge = w.ledges.find((l) => prevY >= l.y && this.y < l.y && this.x >= l.x0 - 2 && this.x <= l.x1 + 2);
+          const ledge = w.ledges.find((l) => prevY >= l.y && this.y < l.y && this.x >= l.x0 - EDGE && this.x <= l.x1 + EDGE);
           if (ledge) { this.land(ledge, events); break; }
           if (this.y < 0) { this.land(w.ledges[0], events); break; }
 
@@ -187,9 +201,9 @@ export class Climber {
     const ls = this.world.ledges;
     if (up) {
       // Hands at or above the edge, feet below it: pull yourself up (also when you came from the side).
-      return ls.find((l) => ny + GRIP >= l.y && ny < l.y && x >= l.x0 - 2 && x <= l.x1 + 2);
+      return ls.find((l) => ny + GRIP >= l.y && ny < l.y && x >= l.x0 - EDGE && x <= l.x1 + EDGE);
     }
-    return ls.find((l) => prevY >= l.y && ny < l.y && x >= l.x0 - 2 && x <= l.x1 + 2);
+    return ls.find((l) => prevY >= l.y && ny < l.y && x >= l.x0 - EDGE && x <= l.x1 + EDGE);
   }
 
   leap(input, events) {
