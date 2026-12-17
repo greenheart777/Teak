@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1a1838" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>TEAK · восхождение в связке</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 29 13 8l5 9 3-5 9 17z' fill='%237b8794'/%3E%3Cpath d='M13 8l-3 6 3-1 2 2 1-3z' fill='%23fff'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="safe"></div>
+  <div id="touch"></div>
+  <div id="stick"><div id="knob"></div></div>
+
+  <div id="controls" hidden>
+    <button id="pitonBtn" class="round small" aria-label="Забить крюк">
+      <svg viewBox="0 0 24 24"><path d="M7 3h10l-5 12z" fill="#c9ced6"/><circle cx="12" cy="18" r="3.4" fill="none" stroke="#f2c43d" stroke-width="2"/></svg>
+      <b id="pitonCount">3</b>
+    </button>
+    <button id="jumpBtn" class="round big" aria-label="Прыжок">
+      <svg viewBox="0 0 24 24"><path d="M12 4l7 8h-4v7H9v-7H5z" fill="#fff"/></svg>
+      <small>прыжок</small>
+    </button>
+  </div>
+  <button id="quit" hidden aria-label="Выйти">✕</button>
+
+  <section id="menu" class="screen">
+    <div class="card">
+      <h1>TEAK</h1>
+      <p class="tag">восхождение в связке · 1–4 игрока · ~2 минуты</p>
+      <input id="name" placeholder="Твоё имя" maxlength="16" autocomplete="nickname" />
+      <button id="solo" class="primary">Играть одному</button>
+      <div class="two">
+        <button data-quick="2">Быстрая игра · 2</button>
+        <button data-quick="4">Быстрая игра · 4</button>
+      </div>
+      <button id="create">Создать комнату для друзей</button>
+      <div class="two join">
+        <input id="code" placeholder="КОД" maxlength="6" autocapitalize="characters" autocomplete="off" />
+        <button id="join">Войти</button>
+      </div>
+      <button id="cancel" hidden>Отменить поиск</button>
+      <p id="status"></p>
+      <details>
+        <summary>Как играть</summary>
+        <ul>
+          <li><b>Левый палец</b> — джойстик: лезь по скале, ходи по уступам.</li>
+          <li><b>Прыжок</b> — рывок в сторону джойстика. Так перелетают гладкие плиты и лёд, за них не ухватиться.</li>
+          <li>Лазание тратит <b>силы</b>. На уступах и у костров они восстанавливаются. Кончились — срываешься.</li>
+          <li>Сильный удар при падении — <b>травма</b>: запас сил меньше. Ягоды лечат.</li>
+          <li>Снизу поднимается <b>мгла</b>. Попал в неё — силы тают, и ты выбываешь.</li>
+          <li><b>Связка:</b> рядом с напарником лезть на 40% легче, а падая мимо, ты хватаешься за него.</li>
+          <li><b>Крюк</b> — общий на всех. Ловит любого, кто сорвётся рядом выше него.</li>
+          <li>Дошёл до <b>лагеря</b> — выбывшие друзья возвращаются. На пике осторожно: ветер и камнепад.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <section id="lobby" class="screen" hidden>
+    <div class="card">
+      <p class="tag">Комната</p>
+      <div id="roomCode" class="code"></div>
+      <button id="share">Позвать друзей</button>
+      <ul id="players" class="list"></ul>
+      <button id="start" class="primary">Начать восхождение</button>
+      <p id="lobbyHint" class="hint"></p>
+      <button id="leave">Выйти</button>
+    </div>
+  </section>
+
+  <section id="result" class="screen" hidden>
+    <div class="card">
+      <h2 id="resTitle"></h2>
+      <p id="resSub" class="tag"></p>
+      <ul id="resList" class="list"></ul>
+      <button id="again" class="primary">Ещё раз</button>
+      <p id="resHint" class="hint"></p>
+      <button id="resLeave">В меню</button>
+    </div>
+  </section>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
