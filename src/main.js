@@ -4,12 +4,14 @@ import { Climber, CODE } from './climber.js';
 import { Renderer, colorFor, formatTime } from './render.js';
 import { Input } from './input.js';
 import { connect, LocalRoom, SERVER } from './net.js';
+import { initTelegram, browserFullscreen, tgName, startRoom, haptic, confirmBox, setBack, guardClose, shareRoom } from './telegram.js';
 
 const GRACE = 10; // seconds before the fog starts to rise
 const SEND_EVERY = 1 / 12;
 const $ = (s) => document.querySelector(s);
 
 const renderer = new Renderer($('#c'));
+initTelegram({ onInsets: () => renderer.resize() });
 const input = new Input({ stick: $('#stick'), knob: $('#knob'), jumpBtn: $('#jumpBtn'), pitonBtn: $('#pitonBtn'), zone: $('#touch') });
 
 let world = makeWorld(20261217); // backdrop for the menu
@@ -43,7 +45,7 @@ function sfx(freq, dur = 0.08, type = 'square', vol = 0.04, slide = 1) {
     o.stop(t + dur);
   } catch {}
 }
-const buzz = (ms) => navigator.vibrate?.(ms);
+const buzz = haptic;
 
 // ---------- screens ----------
 function show(id) {
@@ -54,14 +56,22 @@ function show(id) {
   $('#touch').classList.toggle('on', playing);
   input.enabled = playing;
   if (!playing) input.reset();
+  // Telegram: its Back button leaves the climb / room, and closing mid-climb asks first.
+  guardClose(playing);
+  setBack(playing ? askQuit : id === '#menu' ? null : () => room?.leave());
+}
+async function askQuit() {
+  if (await confirmBox('Покинуть восхождение?')) room?.leave();
 }
 const status = (t) => ($('#status').textContent = t);
 
 const nameInput = $('#name');
-nameInput.value = localStorage.getItem('teak-name') ?? '';
+nameInput.value = localStorage.getItem('teak-name') || tgName();
 const params = new URLSearchParams(location.search);
-if (params.get('room')) {
-  $('#code').value = params.get('room').toUpperCase();
+// Invited by link: ?room=CODE on the web, t.me/bot/app?startapp=CODE in Telegram.
+const invited = startRoom() || (params.get('room') ?? '').toUpperCase();
+if (invited) {
+  $('#code').value = invited;
   status('Вас позвали в комнату — нажмите «Войти».');
   $('#join').classList.add('primary');
 }
@@ -130,20 +140,14 @@ $('#start').onclick = () => room?.isHost && startRun();
 $('#again').onclick = () => room?.isHost && startRun();
 $('#leave').onclick = () => room?.leave();
 $('#resLeave').onclick = () => room?.leave();
-$('#quit').onclick = () => {
-  if (confirm('Покинуть восхождение?')) room?.leave();
-};
+$('#quit').onclick = askQuit;
 $('#share').onclick = async () => {
   const url = `${location.origin}${location.pathname}?room=${room.code}${params.get('server') ? `&server=${encodeURIComponent(SERVER)}` : ''}`;
-  const text = `Полезли на гору вместе! Код комнаты: ${room.code}`;
-  try {
-    if (navigator.share) await navigator.share({ title: 'TEAK', text, url });
-    else {
-      await navigator.clipboard.writeText(`${text}\n${url}`);
-      $('#share').textContent = 'Ссылка скопирована';
-    }
-  } catch {}
+  const note = await shareRoom(room.code, url);
+  if (note) $('#share').textContent = note;
 };
+// Plain mobile browser: fullscreen on the first menu tap (Telegram does it itself at start).
+$('#menu').addEventListener('click', (e) => e.target.closest('button') && browserFullscreen());
 
 // ---------- room ----------
 function enterRoom(r) {
@@ -186,7 +190,7 @@ function enterRoom(r) {
     if (!me?.alive) return;
     me.st = Math.max(0, me.st - 15);
     renderer.toast(`${from.name} хватается за тебя!`, '#ffd84c');
-    buzz(40);
+    buzz('medium');
   });
   r.on('rock', (d) => running && rocks.push({ x: d.x, y: TOP + 40, vy: -430 }));
   r.on('close', ({ reason }) => {
@@ -441,7 +445,7 @@ function handle(e) {
       if (e.hurt > 0) {
         renderer.toast(`Ушиб! −${e.hurt} к выносливости`, '#ff8a8a');
         sfx(120, 0.2, 'sawtooth', 0.05, 0.5);
-        buzz(80);
+        buzz('heavy');
       } else sfx(180, 0.05, 'triangle', 0.04);
       break;
     case 'slip':
@@ -451,14 +455,14 @@ function handle(e) {
     case 'rope':
       renderer.toast('Крюк удержал!', '#f2c43d');
       sfx(900, 0.1, 'square', 0.04, 0.7);
-      buzz(50);
+      buzz('medium');
       break;
     case 'caught': {
       const who = remotes.get(e.by);
       room.sendTo(e.by, 'catch', {});
       renderer.toast(`${who?.name ?? 'Напарник'} подхватывает тебя!`, '#9be15d');
       sfx(700, 0.12, 'triangle', 0.05, 1.3);
-      buzz(50);
+      buzz('medium');
       break;
     }
     case 'berry':
@@ -473,14 +477,14 @@ function handle(e) {
     case 'summit':
       renderer.toast('ВЕРШИНА!', '#fff');
       sfx(784, 0.5, 'triangle', 0.07, 1.5);
-      buzz([60, 40, 60]);
+      buzz('success');
       toHost('summit');
       break;
     case 'ghost':
       renderer.toast('Мгла забрала тебя…', '#d9c8ff');
       renderer.toast('Друзья вернут тебя у лагеря', '#d9c8ff');
       sfx(200, 0.6, 'sine', 0.06, 0.4);
-      buzz(200);
+      buzz('error');
       toHost('ghost');
       break;
   }
@@ -526,7 +530,7 @@ function frame(now) {
         me.knock(Math.sign(me.x - r.x) || 1);
         renderer.toast('Камнепад! Держись!', '#ff8a8a');
         sfx(90, 0.25, 'sawtooth', 0.06, 0.5);
-        buzz(120);
+        buzz('heavy');
       }
     }
     rocks = rocks.filter((r) => r.y > CAMPS[1] + 4);
@@ -560,6 +564,8 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 show('#menu');
+// Opened from a Telegram invite: go straight into the friend's room.
+if (startRoom()) $('#join').click();
 requestAnimationFrame(frame);
 
 // For debugging in the console.

@@ -1,4 +1,5 @@
 // Touch joystick + buttons, and the keyboard for desktop.
+import { haptic } from './telegram.js';
 
 export class Input {
   constructor({ stick, knob, jumpBtn, pitonBtn, zone }) {
@@ -63,7 +64,7 @@ export class Input {
         this[key] = true;
         btn.classList.add('hit');
         setTimeout(() => btn.classList.remove('hit'), 120);
-        navigator.vibrate?.(12);
+        haptic('light');
       });
     press(jumpBtn, 'jump');
     press(pitonBtn, 'piton');
